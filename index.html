@@ -217,7 +217,7 @@ footer{padding:36px 0 50px;border-top:1.5px solid var(--ink);font-size:15px;colo
 <script>
 {
 const PESO={ScriptValueMod:5,UserDefinedJavaClass:5,ExecSQL:3,DBProc:3,Janino:3,RuleExecutor:4,MetaInject:5,Mapping:3,SimpleMapping:3};
-const AUTO=new Set(['CsvInput','TextFileInput','TableInput','SelectValues','FilterRows','SortRows','GroupBy','MemoryGroupBy','MergeJoin','Constant','Calculator','TableOutput','TextFileOutput','RowGenerator','DataGrid','Sequence','StreamLookup','Unique','UniqueRowsByHashSet','ReplaceString','Append','GetVariable','SystemInfo','JoinRows','Dummy']);
+const AUTO=new Set(['CsvInput','TextFileInput','TableInput','SelectValues','FilterRows','SortRows','GroupBy','MemoryGroupBy','MergeJoin','Constant','Calculator','TableOutput','TextFileOutput','RowGenerator','DataGrid','Sequence','StreamLookup','Unique','UniqueRowsByHashSet','ReplaceString','Append','GetVariable','SystemInfo','JoinRows','Dummy','SwitchCase','ValueMapper','NumberRange','SplitFieldToRows3','SplitFieldToRows','FieldSplitter','Denormaliser','Normaliser','AnalyticQuery','RandomValue','Abort','WriteToLog','Delay','RowsToResult','RowsFromResult','SetVariable']);
 const REV=new Set(['ScriptValueMod']);
 const nivel=t=>AUTO.has(t)?'ok':REV.has(t)?'amb':'red';
 const VAR=/\$\{([^}]+)\}|%%([^%]+)%%/g;
