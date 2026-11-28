@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Validador · ktr2spark</title>
+<meta name="description" content="Compare a saída do Pentaho com a saída do PySpark e prove que os dados batem. Roda no seu navegador.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: laudo técnico, direto, confiável.
+   IDEA: a mesma bancada do ktr2spark, agora emitindo um veredito.
+   PICTURE: dois arquivos entram, um selo APROVADO/DIFERENÇAS sai, com as provas embaixo.
+   COLOUR and TYPE: paleta e fontes do ktr2spark.com.
+   LAYOUT: topo, hero, bancada com duas entradas, laudo, rodapé. */
+:root{--canvas:#E9EEF2;--grid:#C6D1DB;--paper:#FAFCFD;--ink:#17293A;--ink-soft:#4B5D6E;--hop:#13795B;--hop-tint:#DDF0E8;--amber:#A86B10;--amber-tint:#F7EAD2;--red:#A33B3B;--red-tint:#F5DFDF;--line:#CBD5DE;
+--sans:"Instrument Sans",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,"DejaVu Sans Mono",monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font-family:var(--sans);color:var(--ink);background:var(--canvas);background-image:radial-gradient(var(--grid) 1px,transparent 1.2px);background-size:22px 22px;font-size:17px;line-height:1.55;overflow-x:clip}
+a{color:var(--hop)}:focus-visible{outline:3px solid var(--hop);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;padding:22px 0;flex-wrap:wrap}
+.logo{font-weight:700;font-size:20px;text-decoration:none;color:var(--ink);display:flex;align-items:center;gap:10px}
+.top nav{display:flex;gap:18px;overflow-x:auto;max-width:100%}
+.top nav a{color:var(--ink-soft);text-decoration:none;font-size:15px;white-space:nowrap}
+.top nav a.here{color:var(--ink);font-weight:600;border-bottom:2px solid var(--hop)}
+.hero{padding:34px 0 6px}
+h1{font-size:clamp(34px,5vw,56px);line-height:1.04;letter-spacing:-.025em;margin:0 0 16px;max-width:18ch;text-wrap:balance}
+.lead{font-size:20px;color:var(--ink-soft);max-width:58ch;margin:0 0 14px}
+.safe{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink-soft)}
+.btn{font:600 15px var(--sans);border-radius:8px;padding:10px 16px;min-height:44px;cursor:pointer;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.btn.primary{background:var(--hop);border-color:var(--hop);color:#fff}
+.bench{margin:26px 0 64px;background:var(--paper);border:1.5px solid var(--ink);border-radius:12px;overflow:hidden;box-shadow:6px 6px 0 var(--ink)}
+.ins{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-bottom:1.5px solid var(--ink)}
+.in{padding:18px;border-right:1px solid var(--line)}.in:last-child{border-right:0}
+.in h3{margin:0 0 8px;font-size:16px}
+.drop{border:2px dashed var(--ink-soft);border-radius:10px;padding:16px;text-align:center;color:var(--ink-soft);font-size:14px;background:var(--canvas);cursor:pointer}
+.drop.over{border-color:var(--hop);background:var(--hop-tint)}
+.drop b{display:block;color:var(--ink);font-size:16px}
+.meta{font:13px var(--mono);color:var(--ink-soft);margin-top:8px;overflow-wrap:anywhere}
+.opts{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:end;padding:16px 18px;border-bottom:1.5px solid var(--ink);background:#fff}
+.opts label{font-size:14px;color:var(--ink-soft);display:flex;flex-direction:column;gap:4px}
+.opts select,.opts input[type=number]{font:16px var(--sans);padding:8px 10px;border:1.5px solid var(--ink);border-radius:8px;background:var(--paper);color:var(--ink);min-height:44px}
+.opts select[multiple]{min-height:96px;min-width:220px}
+.chk{flex-direction:row!important;align-items:center;gap:8px!important}
+.verdict{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;padding:20px;border-bottom:1.5px solid var(--ink)}
+.seal{font:700 clamp(24px,3.4vw,34px) var(--sans);letter-spacing:-.02em;padding:8px 18px;border-radius:10px;border:2px solid}
+.seal.ok{color:var(--hop);border-color:var(--hop);background:var(--hop-tint)}
+.seal.bad{color:var(--red);border-color:var(--red);background:var(--red-tint)}
+.vsum{color:var(--ink-soft);font-size:15px;max-width:60ch}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1.5px solid var(--ink)}
+.fig{padding:16px 18px;border-right:1px solid var(--line)}.fig:last-child{border-right:0}
+.num{font-size:clamp(26px,3.4vw,36px);font-weight:700;letter-spacing:-.03em;line-height:1}
+.lbl{font-size:13px;color:var(--ink-soft)}
+.fig.ok .num{color:var(--hop)}.fig.bad .num{color:var(--red)}
+.sec{padding:18px 20px;border-bottom:1px solid var(--line)}
+.sec h3{margin:0 0 10px;font-size:16px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--ink-soft);font-weight:600}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+td code,.mono{font:13px var(--mono);overflow-wrap:anywhere}
+.pill{font-size:12px;font-weight:600;border-radius:4px;padding:2px 7px;white-space:nowrap}
+.pill.ok{background:var(--hop-tint);color:var(--hop)}.pill.bad{background:var(--red-tint);color:var(--red)}.pill.neu{background:var(--canvas);color:var(--ink-soft)}
+.diff{background:var(--red-tint);color:var(--red);font-weight:600}
+.scroll{overflow-x:auto}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 20px;background:#fff}
+#msg{font-size:14px;color:var(--ink-soft)}
+.muted{color:var(--ink-soft)}
+footer{padding:30px 0 46px;border-top:1.5px solid var(--ink);font-size:14px;color:var(--ink-soft);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+@media(max-width:800px){.ins{grid-template-columns:minmax(0,1fr)}.in{border-right:0;border-bottom:1px solid var(--line)}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.fig:nth-child(2){border-right:0}.fig:nth-child(-n+2){border-bottom:1px solid var(--line)}}
+@media(max-width:600px){.lead{font-size:18px}table{font-size:13px}}
+</style>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "89c19c3b3c504473bf77dbdf9c8ea146"}'></script><!-- End Cloudflare Web Analytics -->
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="https://ktr2spark.com"><svg width="34" height="22" viewBox="0 0 34 22" aria-hidden="true"><rect x="1" y="5" width="11" height="11" rx="2" fill="#FAFCFD" stroke="#17293A" stroke-width="1.8"/><path d="M13 10.5h8" stroke="#13795B" stroke-width="2.2"/><path d="M19 7l4 3.5-4 3.5" fill="none" stroke="#13795B" stroke-width="2.2"/><rect x="23" y="5" width="10" height="11" rx="2" fill="#17293A"/></svg>ktr2spark</a>
+    <nav><a href="https://ktr2spark.com">Conversor</a><a href="https://diagnostico.ktr2spark.com">Diagnóstico</a><a class="here" href="#">Validador</a></nav>
+  </header>
+
+  <section class="hero">
+    <h1>Os dados do PySpark batem com os do Pentaho?</h1>
+    <p class="lead">Solte a saída do Pentaho e a saída do PySpark (CSV). Em segundos você recebe o laudo: linhas, colunas, somas e cada registro que mudou.</p>
+    <div class="safe"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Seus dados não saem do seu computador. A comparação acontece só no seu navegador.</div>
+  </section>
+
+  <section class="bench" aria-label="Validador">
+    <div class="ins">
+      <div class="in"><h3>1. Saída do Pentaho</h3>
+        <div class="drop" id="dA" tabindex="0" role="button"><b>Solte o CSV aqui</b>ou clique para escolher</div>
+        <input type="file" id="fA" accept=".csv,.txt,.tsv" hidden><div class="meta" id="mA"></div></div>
+      <div class="in"><h3>2. Saída do PySpark</h3>
+        <div class="drop" id="dB" tabindex="0" role="button"><b>Solte o CSV aqui</b>ou clique para escolher</div>
+        <input type="file" id="fB" accept=".csv,.txt,.tsv" hidden><div class="meta" id="mB"></div></div>
+    </div>
+    <div class="opts">
+      <label>Chave (opcional, Ctrl para várias)<select id="keys" multiple></select></label>
+      <label>Tolerância numérica<input type="number" id="tol" value="0.000001" step="any" min="0"></label>
+      <label class="chk"><input type="checkbox" id="trim" checked>Ignorar espaços nas pontas</label>
+      <label class="chk"><input type="checkbox" id="caseI">Ignorar maiúsculas/minúsculas</label>
+      <button class="btn primary" id="run" type="button">Comparar</button>
+      <button class="btn" id="ex" type="button">Ver exemplo</button>
+    </div>
+    <div id="out"></div>
+    <div class="tools"><button class="btn" id="copy" type="button">Copiar laudo</button><span id="msg" aria-live="polite"></span></div>
+  </section>
+
+  <footer><span>ktr2spark · Pentaho é marca da Hitachi Vantara e Databricks é marca da Databricks, Inc. O ktr2spark não é afiliado a nenhuma delas.</span><a href="https://ktr2spark.com">ktr2spark.com</a></footer>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>typeof n==='number'?(Number.isInteger(n)?n.toLocaleString('pt-BR'):n.toLocaleString('pt-BR',{maximumFractionDigits:6})):n;
+const D={A:null,B:null};let laudoTxt='';
+
+function detectSep(line){const c={';':0,',':0,'\t':0,'|':0};let q=false;for(const ch of line){if(ch==='"')q=!q;else if(!q&&ch in c)c[ch]++}return Object.entries(c).sort((a,b)=>b[1]-a[1])[0][0]}
+function parseCSV(txt){
+  txt=txt.replace(/^﻿/,'');
+  const first=txt.slice(0,txt.indexOf('\n')>0?txt.indexOf('\n'):txt.length);
+  const sep=detectSep(first);const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<txt.length;i++){const ch=txt[i];
+    if(q){if(ch==='"'){if(txt[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+    else if(ch==='"')q=true;
+    else if(ch===sep){row.push(f);f=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&txt[i+1]==='\n')i++;row.push(f);f='';if(row.length>1||row[0]!=='')rows.push(row);row=[]}
+    else f+=ch}
+  if(f!==''||row.length){row.push(f);rows.push(row)}
+  const head=(rows.shift()||[]).map(h=>h.trim());
+  return{sep,head,rows};
+}
+// número: aceita 1234.5, 1.234,56 e 1234,56
+function toNum(s){if(s==null)return null;let t=String(s).trim();if(t==='')return null;
+  if(/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t))t=t.replace(/\./g,'').replace(',','.');
+  else if(/^-?\d+,\d+$/.test(t))t=t.replace(',','.');
+  if(!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t))return null;return Number(t)}
+
+function carregar(lado,nome,txt){
+  const p=parseCSV(txt);D[lado]={nome,...p};
+  const sepN={';':'ponto e vírgula',',':'vírgula','\t':'tab','|':'barra'}[p.sep];
+  $('m'+lado).textContent=`${nome} · ${p.rows.length.toLocaleString('pt-BR')} linhas · ${p.head.length} colunas · separador ${sepN}`;
+  if(D.A&&D.B)sugerirChaves();
+}
+function sugerirChaves(){
+  const comuns=D.A.head.filter(h=>D.B.head.includes(h));
+  const sel=$('keys');sel.innerHTML=comuns.map(h=>`<option value="${esc(h)}">${esc(h)}</option>`).join('');
+  const ia=D.A.head.map((h,i)=>[h,i]);
+  const unica=ia.find(([h,i])=>comuns.includes(h)&&/(^id$|_id$|^id_|cod|chave|key)/i.test(h)&&new Set(D.A.rows.map(r=>r[i])).size===D.A.rows.length);
+  if(unica)[...sel.options].forEach(o=>o.selected=o.value===unica[0]);
+}
+function bindDrop(lado){
+  const d=$('d'+lado),f=$('f'+lado);
+  d.addEventListener('click',()=>f.click());
+  d.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f.click()}});
+  ['dragenter','dragover'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.add('over')}));
+  ['dragleave','drop'].forEach(ev=>d.addEventListener(ev,()=>d.classList.remove('over')));
+  d.addEventListener('drop',async e=>{e.preventDefault();const x=e.dataTransfer.files[0];if(x)carregar(lado,x.name,await x.text())});
+  f.addEventListener('change',async()=>{const x=f.files[0];if(x)carregar(lado,x.name,await x.text())});
+}
+bindDrop('A');bindDrop('B');
+
+function comparar(){
+  if(!D.A||!D.B){$('msg').textContent='Carregue os dois arquivos.';return}
+  const tol=Math.abs(Number($('tol').value)||0),trim=$('trim').checked,ci=$('caseI').checked;
+  const norm=v=>{let s=v==null?'':String(v);if(trim)s=s.trim();if(ci)s=s.toLowerCase();return s};
+  const A=D.A,B=D.B;
+  const comuns=A.head.filter(h=>B.head.includes(h)),soA=A.head.filter(h=>!B.head.includes(h)),soB=B.head.filter(h=>!A.head.includes(h));
+  const iA=Object.fromEntries(A.head.map((h,i)=>[h,i])),iB=Object.fromEntries(B.head.map((h,i)=>[h,i]));
+  const igual=(x,y)=>{const nx=toNum(x),ny=toNum(y);if(nx!==null&&ny!==null)return Math.abs(nx-ny)<=tol*Math.max(1,Math.abs(nx),Math.abs(ny));return norm(x)===norm(y)};
+  // perfis por coluna
+  const perfil=(T,i)=>{let n=0,nul=0,s=0,mn=Infinity,mx=-Infinity,num=0;const dist=new Set();
+    for(const r of T.rows){const v=r[i];n++;if(v==null||String(v).trim()===''){nul++;continue}dist.add(norm(v));const x=toNum(v);if(x!==null){num++;s+=x;if(x<mn)mn=x;if(x>mx)mx=x}}
+    const isNum=num>0&&num===n-nul;return{nul,dist:dist.size,isNum,soma:isNum?s:null,min:isNum?mn:null,max:isNum?mx:null}};
+  const cols=comuns.map(h=>{const pa=perfil(A,iA[h]),pb=perfil(B,iB[h]);
+    const chk=(a,b)=>a===null&&b===null?true:(a!==null&&b!==null&&Math.abs(a-b)<=tol*Math.max(1,Math.abs(a),Math.abs(b)));
+    // soma: tolerância absoluta por linha (não relativa), senão um erro pequeno some no total
+    const nRows=Math.max(A.rows.length,B.rows.length,1);
+    const chkSoma=(a,b)=>a===null&&b===null?true:(a!==null&&b!==null&&Math.abs(a-b)<=Math.max(tol*nRows,1e-9*Math.max(Math.abs(a),Math.abs(b))));
+    const ok=pa.nul===pb.nul&&pa.dist===pb.dist&&(pa.isNum===pb.isNum)&&(!pa.isNum||(chkSoma(pa.soma,pb.soma)&&chk(pa.min,pb.min)&&chk(pa.max,pb.max)));
+    return{h,pa,pb,ok}});
+  // registros
+  const keys=[...$('keys').selectedOptions].map(o=>o.value);
+  let soEmA=[],soEmB=[],mudou=[],dupA=0,dupB=0,modo;
+  if(keys.length){
+    modo='chave';const kA=r=>keys.map(k=>norm(r[iA[k]])).join('\u0001'),kB=r=>keys.map(k=>norm(r[iB[k]])).join('\u0001');
+    const mB=new Map();for(const r of B.rows){const k=kB(r);if(mB.has(k))dupB++;else mB.set(k,r)}
+    const vistos=new Set();
+    for(const r of A.rows){const k=kA(r);if(vistos.has(k)){dupA++;continue}vistos.add(k);const rb=mB.get(k);
+      if(!rb){soEmA.push(r);continue}
+      const dif=comuns.filter(h=>!keys.includes(h)&&!igual(r[iA[h]],rb[iB[h]]));
+      if(dif.length)mudou.push({k:keys.map(x=>r[iA[x]]).join(' | '),dif:dif.map(h=>[h,r[iA[h]],rb[iB[h]]])})}
+    for(const [k,r] of mB)if(!vistos.has(k))soEmB.push(r);
+  }else{
+    modo='linha';const sig=(r,ix)=>comuns.map(h=>{const v=r[ix[h]];const n=toNum(v);return n!==null&&tol>0?String(Math.round(n/Math.max(tol,1e-12))):norm(v)}).join('\u0001');
+    const cnt=new Map();for(const r of B.rows){const s=sig(r,iB);cnt.set(s,(cnt.get(s)||[]).concat([r]))}
+    for(const r of A.rows){const s=sig(r,iA);const l=cnt.get(s);if(l&&l.length){l.pop()}else soEmA.push(r)}
+    for(const l of cnt.values())soEmB.push(...l);
+  }
+  const colsDif=cols.filter(c=>!c.ok).length;
+  const aprovado=A.rows.length===B.rows.length&&!soA.length&&!soB.length&&!colsDif&&!soEmA.length&&!soEmB.length&&!mudou.length&&!dupA&&!dupB;
+  render({A,B,comuns,soA,soB,cols,keys,modo,soEmA,soEmB,mudou,dupA,dupB,aprovado,tol,iA,iB,colsDif});
+}
+
+function render(r){
+  const motivos=[];
+  if(r.A.rows.length!==r.B.rows.length)motivos.push(`linhas diferentes (${fmt(r.A.rows.length)} × ${fmt(r.B.rows.length)})`);
+  if(r.soA.length||r.soB.length)motivos.push('colunas diferentes');
+  if(r.colsDif)motivos.push(`${r.colsDif} coluna(s) com totais diferentes`);
+  if(r.soEmA.length)motivos.push(`${fmt(r.soEmA.length)} registro(s) só no Pentaho`);
+  if(r.soEmB.length)motivos.push(`${fmt(r.soEmB.length)} registro(s) só no PySpark`);
+  if(r.mudou.length)motivos.push(`${fmt(r.mudou.length)} registro(s) com valores diferentes`);
+  if(r.dupA||r.dupB)motivos.push('chave repetida');
+  const resumo=r.aprovado?`Os dois arquivos têm as mesmas linhas, colunas, totais e valores${r.keys.length?' por chave ('+r.keys.join(', ')+')':''}.`:'Diferenças: '+motivos.join('; ')+'.';
+  const amostra=(rows,head)=>rows.slice(0,10).map(x=>`<tr>${head.map((h,i)=>`<td class="mono">${esc(x[i]??'')}</td>`).join('')}</tr>`).join('');
+  let h=`<div class="verdict"><span class="seal ${r.aprovado?'ok':'bad'}">${r.aprovado?'APROVADO':'DIFERENÇAS ENCONTRADAS'}</span><span class="vsum">${esc(resumo)}</span></div>
+  <div class="figs">
+    <div class="fig ${r.A.rows.length===r.B.rows.length?'ok':'bad'}"><div class="num">${fmt(r.A.rows.length)} × ${fmt(r.B.rows.length)}</div><div class="lbl">linhas Pentaho × PySpark</div></div>
+    <div class="fig ${r.soA.length||r.soB.length?'bad':'ok'}"><div class="num">${r.comuns.length}</div><div class="lbl">colunas em comum${r.soA.length||r.soB.length?` · ${r.soA.length+r.soB.length} só de um lado`:''}</div></div>
+    <div class="fig ${r.colsDif?'bad':'ok'}"><div class="num">${r.cols.length-r.colsDif}/${r.cols.length}</div><div class="lbl">colunas com totais iguais</div></div>
+    <div class="fig ${r.soEmA.length+r.soEmB.length+r.mudou.length?'bad':'ok'}"><div class="num">${fmt(r.soEmA.length+r.soEmB.length+r.mudou.length)}</div><div class="lbl">registros diferentes (${r.modo==='chave'?'por chave':'linha a linha'})</div></div>
+  </div>`;
+  if(r.soA.length||r.soB.length)h+=`<div class="sec"><h3>Colunas</h3><p class="muted" style="margin:0">Só no Pentaho: <span class="mono">${esc(r.soA.join(', ')||'nenhuma')}</span><br>Só no PySpark: <span class="mono">${esc(r.soB.join(', ')||'nenhuma')}</span></p></div>`;
+  h+=`<div class="sec"><h3>Totais por coluna</h3><div class="scroll"><table><thead><tr><th>Coluna</th><th class="r">Nulos P × S</th><th class="r">Distintos P × S</th><th class="r">Soma P</th><th class="r">Soma S</th><th class="r">Mín P × S</th><th class="r">Máx P × S</th><th></th></tr></thead><tbody>${
+    r.cols.map(c=>`<tr><td class="mono">${esc(c.h)}</td><td class="r">${fmt(c.pa.nul)} × ${fmt(c.pb.nul)}</td><td class="r">${fmt(c.pa.dist)} × ${fmt(c.pb.dist)}</td><td class="r">${c.pa.isNum?fmt(c.pa.soma):'—'}</td><td class="r">${c.pb.isNum?fmt(c.pb.soma):'—'}</td><td class="r">${c.pa.isNum?fmt(c.pa.min)+' × '+fmt(c.pb.min):'—'}</td><td class="r">${c.pa.isNum?fmt(c.pa.max)+' × '+fmt(c.pb.max):'—'}</td><td><span class="pill ${c.ok?'ok':'bad'}">${c.ok?'igual':'diferente'}</span></td></tr>`).join('')}</tbody></table></div></div>`;
+  if(r.mudou.length)h+=`<div class="sec"><h3>Registros com valores diferentes <span class="muted">(até 20)</span></h3><div class="scroll"><table><thead><tr><th>Chave</th><th>Coluna</th><th>Pentaho</th><th>PySpark</th></tr></thead><tbody>${
+    r.mudou.slice(0,20).flatMap(m=>m.dif.map(([c,a,b],j)=>`<tr><td class="mono">${j?'':esc(m.k)}</td><td class="mono">${esc(c)}</td><td class="mono">${esc(a)}</td><td class="mono diff">${esc(b)}</td></tr>`)).join('')}</tbody></table></div></div>`;
+  if(r.soEmA.length)h+=`<div class="sec"><h3>Só no Pentaho <span class="muted">(${fmt(r.soEmA.length)}, mostrando até 10)</span></h3><div class="scroll"><table><thead><tr>${r.A.head.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${amostra(r.soEmA,r.A.head)}</tbody></table></div></div>`;
+  if(r.soEmB.length)h+=`<div class="sec"><h3>Só no PySpark <span class="muted">(${fmt(r.soEmB.length)}, mostrando até 10)</span></h3><div class="scroll"><table><thead><tr>${r.B.head.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${amostra(r.soEmB,r.B.head)}</tbody></table></div></div>`;
+  if(r.dupA||r.dupB)h+=`<div class="sec"><p style="margin:0" class="muted">Atenção: a chave escolhida se repete (${r.dupA} no Pentaho, ${r.dupB} no PySpark). Escolha colunas que identifiquem cada registro.</p></div>`;
+  $('out').innerHTML=h;
+  laudoTxt=[`LAUDO DE VALIDAÇÃO ktr2spark — ${new Date().toLocaleString('pt-BR')}`,`Pentaho: ${r.A.nome} (${r.A.rows.length} linhas)`,`PySpark: ${r.B.nome} (${r.B.rows.length} linhas)`,`Comparação: ${r.modo==='chave'?'por chave ('+r.keys.join(', ')+')':'linha a linha'} · tolerância ${r.tol}`,
+    `RESULTADO: ${r.aprovado?'APROVADO':'DIFERENÇAS ENCONTRADAS'}`,resumo,'',
+    'Coluna;Nulos P;Nulos S;Distintos P;Distintos S;Soma P;Soma S;Situação',...r.cols.map(c=>[c.h,c.pa.nul,c.pb.nul,c.pa.dist,c.pb.dist,c.pa.soma??'',c.pb.soma??'',c.ok?'igual':'diferente'].join(';'))].join('\n');
+  $('msg').textContent='';
+}
+$('run').addEventListener('click',comparar);
+$('copy').addEventListener('click',async()=>{if(!laudoTxt){$('msg').textContent='Compare primeiro.';return}try{await navigator.clipboard.writeText(laudoTxt);$('msg').textContent='Laudo copiado.'}catch(e){$('msg').textContent='Não foi possível copiar neste navegador.'}});
+
+const EXA=`id_cliente;nome;uf;saldo;dt_ref
+1;Ana Souza;SC;1.250,40;2026-11-27
+2;Bruno Lima;SP;980,00;2026-11-27
+3;Carla Dias;RJ;15.300,75;2026-11-27
+4;Diego Alves;SC;0,00;2026-11-27
+5;Eva Rocha;PR;4.410,10;2026-11-27
+6;Fábio Nunes;MG;732,55;2026-11-27`;
+const EXB=`id_cliente,nome,uf,saldo,dt_ref
+1,Ana Souza,SC,1250.40,2026-11-27
+2,Bruno Lima,SP,980.00,2026-11-27
+3,Carla Dias,RJ,15300.75,2026-11-27
+4,Diego Alves,SC,0.00,2026-11-27
+5,Eva Rocha,PR,4401.10,2026-11-27
+7,Gil Matos,BA,120.00,2026-11-27`;
+const exemplo=()=>{carregar('A','exemplo_pentaho.csv',EXA);carregar('B','exemplo_pyspark.csv',EXB);comparar()};
+$('ex').addEventListener('click',exemplo);
+exemplo();
+}
+</script>
+</body>
+</html>
