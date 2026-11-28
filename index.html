@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnóstico ktr2spark</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: técnico e calmo, confiável como um laudo; poucas palavras, números grandes.
+   IDEA: um laudo de laboratório — amostra entra, laudo sai, com veredito em magenta.
+   PICTURE: a própria ferramenta — área de soltar arquivos e o laudo que se monta abaixo.
+   COLOUR and TYPE: faixa azul-oxford, painéis brancos, magenta só no resultado; Red Hat Display + Text.
+   LAYOUT: faixa de título, ferramenta em coluna, laudo em fileira de números, barras e tabela. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6fb,#070f26);--panel:light-dark(#ffffff,#0e1a3a);--ink:light-dark(#0b1f4b,#e8edf9);
+--muted:light-dark(#4a5a80,#9fb0d6);--line:light-dark(#d9e0ef,#22325c);--band:#0b1f4b;--hot:#e0115f;
+--soft:light-dark(#fde7ef,#3a0f24);--bar:light-dark(#0b1f4b,#8fa8e6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Red Hat Display",system-ui,sans-serif}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+header.band{background:var(--band);color:#fff;padding-bottom:clamp(64px,7vw,96px)}
+.brand{font:700 18px "Red Hat Display",sans-serif;letter-spacing:.2px;margin:0 0 20px;opacity:.9}
+.brand b{color:#ff5c97}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 12px;text-wrap:balance;font-weight:700}
+.lead{max-width:62ch;margin:0;color:#c9d4f2;font-size:17px}
+main{margin-top:clamp(-72px,-5vw,-48px)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,32px);box-shadow:0 8px 30px rgb(11 31 75 / .08)}
+#drop{border:2px dashed var(--line);border-radius:12px;padding:clamp(24px,4vw,44px) 16px;text-align:center;transition:border-color .15s,background .15s}
+#drop.over{border-color:var(--hot);background:var(--soft)}
+#drop h2{font-size:22px;margin:0 0 6px}
+#drop p{margin:0 0 16px;color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+button,.btn{font:600 16px "Red Hat Text",sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
+button.main,.btn.main{background:var(--hot);border-color:var(--hot);color:#fff}
+button:focus-visible,.btn:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.safe{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:16px;font-size:14px;color:var(--muted)}
+.safe svg{flex:none}
+#status{margin:18px 0 0;font-size:14px;color:var(--muted);text-align:center}
+#laudo{margin-top:28px;display:none}
+#laudo.on{display:block}
+.tag{display:inline-block;font-size:13px;font-weight:600;color:var(--hot);background:var(--soft);border-radius:6px;padding:2px 8px;margin-bottom:10px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:8px 0 28px}
+.fig1{border-top:3px solid var(--ink);padding-top:10px}
+.fig1.hot{border-color:var(--hot)}
+.num{font-size:clamp(32px,4vw,44px);font-weight:700;line-height:1}
+.fig1.hot .num{color:var(--hot)}
+.lbl{font-size:14px;color:var(--muted)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-bottom:28px}
+h2.sec{font-size:20px;margin:0 0 12px}
+.row{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3ch;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.row .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--bar);border-radius:6px}
+.track i.hot{background:var(--hot)}
+.row .n{text-align:right;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:600}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+.pill{font-size:12px;font-weight:600;border-radius:5px;padding:2px 7px;white-space:nowrap}
+.p-S{background:light-dark(#e3f4ea,#0f2e1d);color:light-dark(#0f6a36,#7fd6a3)}
+.p-M{background:light-dark(#fff2d6,#33270a);color:light-dark(#7a5300,#f0c870)}
+.p-C{background:var(--soft);color:var(--hot)}
+.err{color:var(--hot);font-size:14px}
+.cta{margin-top:28px;background:var(--band);color:#fff;border-radius:14px;padding:clamp(20px,3vw,32px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
+.cta h2{margin:0 0 4px;font-size:22px}
+.cta p{margin:0;color:#c9d4f2;font-size:15px}
+.cta .addr{font-size:14px;color:#c9d4f2;margin-top:6px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+#copied{font-size:14px;color:var(--muted);align-self:center}
+footer{font-size:13px;color:var(--muted);text-align:center;padding:24px 16px 40px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}.cta{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.row{grid-template-columns:minmax(0,8em) minmax(0,1fr) 3ch}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <p class="brand">ktr2spark<b>.</b></p>
+    <h1>Quanto do seu Pentaho dá para migrar para Spark?</h1>
+    <p class="lead">Solte aqui a pasta com seus arquivos .ktr e .kjb. Em segundos você vê quantos fluxos tem, quão complexos são e quais steps mais usa.</p>
+  </div>
+</header>
+
+<main class="band" style="padding-top:0">
+  <div class="wrap">
+    <section class="card">
+      <div id="drop">
+        <h2>Arraste a pasta ou os arquivos aqui</h2>
+        <p>Aceita .ktr (transformações) e .kjb (jobs), inclusive em subpastas.</p>
+        <div class="btns">
+          <button class="main" id="bPasta" type="button">Escolher pasta</button>
+          <button id="bArq" type="button">Escolher arquivos</button>
+          <button id="bEx" type="button">Ver exemplo</button>
+        </div>
+        <input type="file" id="iPasta" webkitdirectory multiple hidden>
+        <input type="file" id="iArq" accept=".ktr,.kjb" multiple hidden>
+        <div class="safe">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          <span>Seus arquivos não saem do seu computador. A leitura acontece só no seu navegador.</span>
+        </div>
+      </div>
+      <p id="status" aria-live="polite"></p>
+
+      <div id="laudo">
+        <span class="tag" id="origem">Laudo</span>
+        <div class="figs" id="figs"></div>
+        <div class="cols">
+          <div><h2 class="sec">Complexidade das transformações</h2><div id="faixas"></div></div>
+          <div><h2 class="sec">Steps mais usados</h2><div id="steps"></div></div>
+        </div>
+        <h2 class="sec">Inventário</h2>
+        <table class="stack">
+          <thead><tr><th>Fluxo</th><th>Tipo</th><th class="r">Steps</th><th>Conexões</th><th>Variáveis</th><th>Complexidade</th></tr></thead>
+          <tbody id="tb"></tbody>
+        </table>
+        <div id="erros"></div>
+        <div class="tools">
+          <button id="bCopy" type="button">Copiar inventário (CSV)</button>
+          <button id="bCsv" type="button">Baixar CSV</button>
+          <span id="copied" aria-live="polite"></span>
+        </div>
+        <div class="cta">
+          <div>
+            <h2>Quer a estimativa de migração?</h2>
+            <p>Mande este resumo e receba prazo e preço fechados, com validação dos dados incluída. Você só paga cada fluxo depois de aprovado.</p>
+            <p class="addr">contato@ktr2spark.com</p>
+          </div>
+          <a class="btn main" id="cta" href="mailto:contato@ktr2spark.com">Quero a estimativa</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<footer>ktr2spark · Migração de Pentaho para PySpark/Databricks com dados validados</footer>
+
+<script>
+{
+const PESO={ScriptValueMod:5,UserDefinedJavaClass:5,ExecSQL:3,DBProc:3,Janino:3,RuleExecutor:4,MetaInject:5,Mapping:3,SimpleMapping:3};
+const VAR=/\$\{([^}]+)\}|%%([^%]+)%%/g;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let linhas=[],erros=[];
+
+const kid=(el,tag)=>{for(const c of el.children)if(c.tagName===tag)return c;return null};
+const kids=(el,tag)=>[...el.children].filter(c=>c.tagName===tag);
+const txt=(el,path)=>{let n=el;for(const t of path.split('/')){n=n&&kid(n,t)}return n?(n.textContent||'').trim():''};
+const vars=raiz=>{const s=new Set();for(const el of raiz.getElementsByTagName('*')){if(el.children.length)continue;for(const m of (el.textContent||'').matchAll(VAR))s.add(m[1]||m[2])}return[...s].sort()};
+const cons=raiz=>kids(raiz,'connection').map(c=>`${txt(c,'name')} (${txt(c,'type')})`);
+const contar=arr=>{const m=new Map();arr.forEach(t=>m.set(t,(m.get(t)||0)+1));return[...m].sort((a,b)=>b[1]-a[1])};
+const faixa=p=>p<=10?'Simples':p<=25?'Média':'Complexa';
+
+function ler(nome,xml){
+  const doc=new DOMParser().parseFromString(xml,'application/xml');
+  const raiz=doc.documentElement;
+  if(doc.getElementsByTagName('parsererror').length||!raiz){erros.push(`${nome}: XML inválido`);return}
+  const ehKtr=/\.ktr$/i.test(nome);
+  if(ehKtr&&raiz.tagName!=='transformation'||!ehKtr&&raiz.tagName!=='job'){erros.push(`${nome}: não parece um arquivo Pentaho`);return}
+  if(ehKtr){
+    const tipos=kids(raiz,'step').map(s=>txt(s,'type'));
+    const pontos=tipos.reduce((a,t)=>a+(PESO[t]||1),0);
+    linhas.push({arquivo:nome,tipo:'Transformação',nome:txt(raiz,'info/name')||nome,qtd:tipos.length,steps:contar(tipos),conexoes:cons(raiz),variaveis:vars(raiz),chama:[],pontos,complexidade:faixa(pontos)});
+  }else{
+    const ent=kid(raiz,'entries');const es=ent?kids(ent,'entry'):[];
+    const tipos=es.map(e=>txt(e,'type'));
+    const chama=es.filter(e=>['TRANS','JOB'].includes(txt(e,'type'))).map(e=>txt(e,'filename')||txt(e,'transname')||txt(e,'jobname')).filter(Boolean);
+    linhas.push({arquivo:nome,tipo:'Job',nome:txt(raiz,'name')||nome,qtd:tipos.length,steps:contar(tipos),conexoes:cons(raiz),variaveis:vars(raiz),chama,pontos:'',complexidade:''});
+  }
+}
+
+async function processar(arquivos,rotulo){
+  linhas=[];erros=[];
+  const alvo=arquivos.filter(f=>/\.(ktr|kjb)$/i.test(f.name));
+  if(!alvo.length){$('status').textContent='Nenhum arquivo .ktr ou .kjb encontrado.';$('laudo').classList.remove('on');return}
+  $('status').textContent=`Lendo ${alvo.length} arquivo(s)…`;
+  for(const f of alvo){try{ler(f.webkitRelativePath||f.caminho||f.name,await f.text())}catch(e){erros.push(`${f.name}: não foi possível ler`)}}
+  $('status').textContent='';
+  mostrar(rotulo);
+}
+
+function barras(itens,max,hot){
+  return itens.map(([n,v])=>`<div class="row"><span class="name" title="${esc(n)}">${esc(n)}</span><span class="track"><i class="${hot&&hot(n)?'hot':''}" style="width:${max&&v?Math.max(2,v/max*100):0}%"></i></span><span class="n">${v}</span></div>`).join('');
+}
+
+function mostrar(rotulo){
+  const tr=linhas.filter(l=>l.tipo==='Transformação'),jb=linhas.filter(l=>l.tipo==='Job');
+  const fx={Simples:0,'Média':0,Complexa:0};tr.forEach(l=>fx[l.complexidade]++);
+  const tot=new Map();tr.forEach(l=>l.steps.forEach(([t,n])=>tot.set(t,(tot.get(t)||0)+n)));
+  const top=[...tot].sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const passos=tr.reduce((a,l)=>a+l.qtd,0);
+  $('origem').textContent=rotulo;
+  $('figs').innerHTML=[[tr.length,'transformações'],[jb.length,'jobs'],[passos,'steps no total'],[fx.Complexa,'fluxos complexos',1]]
+    .map(([n,l,h])=>`<div class="fig1${h?' hot':''}"><div class="num">${n}</div><div class="lbl">${l}</div></div>`).join('');
+  const mf=Math.max(...Object.values(fx));
+  $('faixas').innerHTML=barras(Object.entries(fx),mf,n=>n==='Complexa');
+  $('steps').innerHTML=top.length?barras(top,top[0][1],n=>PESO[n]>=3):'<p class="lbl">Nenhum step encontrado.</p>';
+  const cls={Simples:'S','Média':'M',Complexa:'C'};
+  $('tb').innerHTML=linhas.map(l=>`<tr><td><strong>${esc(l.nome)}</strong><br><span class="lbl">${esc(l.arquivo)}</span></td><td>${l.tipo}</td><td class="r">${l.qtd}</td><td>${esc(l.conexoes.join(', '))}</td><td>${esc(l.variaveis.join(', '))}</td><td>${l.complexidade?`<span class="pill p-${cls[l.complexidade]}">${l.complexidade}</span>`:esc(l.chama.length?'chama '+l.chama.length+' fluxo(s)':'')}</td></tr>`).join('');
+  $('erros').innerHTML=erros.length?`<p class="err">${erros.length} arquivo(s) não lidos: ${esc(erros.join(' · '))}</p>`:'';
+  const corpo=`Olá! Rodei o diagnóstico ktr2spark e quero uma estimativa de migração.\n\nTransformações: ${tr.length}\nJobs: ${jb.length}\nSteps no total: ${passos}\nSimples: ${fx.Simples} | Médias: ${fx['Média']} | Complexas: ${fx.Complexa}\nSteps mais usados: ${top.map(([t,n])=>t+' ('+n+')').join(', ')}\n\nNome / empresa:\nAmbiente de destino (Spark, Databricks, outro):`;
+  $('cta').href='mailto:contato@ktr2spark.com?subject='+encodeURIComponent('Estimativa de migração Pentaho')+'&body='+encodeURIComponent(corpo);
+  $('laudo').classList.add('on');
+  $('copied').textContent='';
+}
+
+function csv(){
+  const cols=['arquivo','tipo','nome','qtd_steps','steps','conexoes','variaveis','chama','pontos','complexidade'];
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  return [cols.join(';'),...linhas.map(l=>[l.arquivo,l.tipo,l.nome,l.qtd,l.steps.map(([t,n])=>t+' x'+n).join('; '),l.conexoes.join('; '),l.variaveis.join('; '),l.chama.join('; '),l.pontos,l.complexidade].map(q).join(';'))].join('\n');
+}
+
+async function lerEntrada(entry,caminho,saida){
+  if(entry.isFile){await new Promise(r=>entry.file(f=>{f.caminho=caminho+f.name;saida.push(f);r()},r))}
+  else if(entry.isDirectory){
+    const rd=entry.createReader();let lote;
+    do{lote=await new Promise(r=>rd.readEntries(r,()=>r([])));for(const e of lote)await lerEntrada(e,caminho+entry.name+'/',saida)}while(lote.length);
+  }
+}
+
+const drop=$('drop');
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,()=>drop.classList.remove('over')));
+drop.addEventListener('drop',async e=>{
+  e.preventDefault();
+  const saida=[],its=[...(e.dataTransfer.items||[])];
+  const entradas=its.map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
+  if(entradas.length){for(const en of entradas)await lerEntrada(en,'',saida)}else saida.push(...e.dataTransfer.files);
+  processar(saida,'Laudo dos seus arquivos');
+});
+$('bPasta').addEventListener('click',()=>$('iPasta').click());
+$('bArq').addEventListener('click',()=>$('iArq').click());
+$('iPasta').addEventListener('change',e=>processar([...e.target.files],'Laudo dos seus arquivos'));
+$('iArq').addEventListener('change',e=>processar([...e.target.files],'Laudo dos seus arquivos'));
+$('bCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(csv());$('copied').textContent='Copiado. Cole no Excel ou numa planilha.'}catch(e){$('copied').textContent='Não foi possível copiar neste navegador.'}});
+$('bCsv').addEventListener('click',()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv()],{type:'text/csv'}));a.download='inventario_ktr2spark.csv';document.body.appendChild(a);a.click();a.remove();$('copied').textContent='Se o download não começar, use Copiar.'}catch(e){$('copied').textContent='Download bloqueado aqui. Use Copiar.'}});
+
+const EX={
+'exemplo/carga_clientes.ktr':`<transformation><info><name>carga_clientes</name></info><connection><name>ORIGEM_PG</name><type>POSTGRESQL</type><database>\${DB_ORIGEM}</database></connection><connection><name>DW</name><type>ORACLE</type></connection><step><name>Ler clientes</name><type>TableInput</type><sql>select * from clientes where dt &gt;= '\${DATA_INI}'</sql></step><step><name>Filtrar ativos</name><type>FilterRows</type></step><step><name>Calcular idade</name><type>ScriptValueMod</type></step><step><name>Buscar região</name><type>StreamLookup</type></step><step><name>Gravar DW</name><type>TableOutput</type></step></transformation>`,
+'exemplo/vendas_consolidadas.ktr':`<transformation><info><name>vendas_consolidadas</name></info><connection><name>ERP</name><type>MSSQL</type></connection><connection><name>DW</name><type>ORACLE</type></connection><step><name>Pedidos</name><type>TableInput</type></step><step><name>Itens</name><type>TableInput</type></step><step><name>Ordenar 1</name><type>SortRows</type></step><step><name>Ordenar 2</name><type>SortRows</type></step><step><name>Juntar</name><type>MergeJoin</type></step><step><name>Câmbio</name><type>DBLookup</type></step><step><name>Regras</name><type>ScriptValueMod</type></step><step><name>Classe Java</name><type>UserDefinedJavaClass</type></step><step><name>Agrupar</name><type>GroupBy</type></step><step><name>Calcular</name><type>Calculator</type></step><step><name>Limpar staging</name><type>ExecSQL</type></step><step><name>Gravar</name><type>TableOutput</type></step></transformation>`,
+'exemplo/fechamento_contabil.ktr':`<transformation><info><name>fechamento_contabil</name></info><connection><name>ERP</name><type>MSSQL</type></connection><connection><name>DW</name><type>ORACLE</type></connection><step><name>Lançamentos</name><type>TableInput</type></step><step><name>Plano de contas</name><type>TableInput</type></step><step><name>Regras de rateio</name><type>ScriptValueMod</type></step><step><name>Ajustes fiscais</name><type>ScriptValueMod</type></step><step><name>Conversão moeda</name><type>UserDefinedJavaClass</type></step><step><name>Sub-transformação</name><type>Mapping</type></step><step><name>Procedure saldo</name><type>DBProc</type></step><step><name>Limpar staging</name><type>ExecSQL</type></step><step><name>Agrupar</name><type>GroupBy</type></step><step><name>Gravar</name><type>TableOutput</type></step></transformation>`,
+'exemplo/dim_produto.ktr':`<transformation><info><name>dim_produto</name></info><connection><name>DW</name><type>ORACLE</type></connection><step><name>Ler produtos</name><type>CsvInput</type></step><step><name>Selecionar</name><type>SelectValues</type></step><step><name>Gravar</name><type>TableOutput</type></step></transformation>`,
+'exemplo/job_diario.kjb':`<job><name>job_diario</name><entries><entry><name>START</name><type>SPECIAL</type></entry><entry><name>Clientes</name><type>TRANS</type><filename>\${Internal.Entry.Current.Directory}/carga_clientes.ktr</filename></entry><entry><name>Vendas</name><type>TRANS</type><filename>\${Internal.Entry.Current.Directory}/vendas_consolidadas.ktr</filename></entry><entry><name>Produtos</name><type>TRANS</type><filename>\${Internal.Entry.Current.Directory}/dim_produto.ktr</filename></entry><entry><name>Avisar</name><type>MAIL</type></entry></entries></job>`
+};
+const exemplo=()=>{linhas=[];erros=[];for(const[n,x]of Object.entries(EX))ler(n,x);mostrar('Exemplo com 5 arquivos fictícios')};
+$('bEx').addEventListener('click',exemplo);
+exemplo();
+}
+</script>
+</body>
+</html>
