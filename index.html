@@ -133,6 +133,7 @@ footer{padding:36px 0 50px;border-top:1.5px solid var(--ink);font-size:15px;colo
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "89c19c3b3c504473bf77dbdf9c8ea146"}'></script><!-- End Cloudflare Web Analytics -->
 </head>
 <body>
 <div class="wrap">
@@ -210,7 +211,7 @@ footer{padding:36px 0 50px;border-top:1.5px solid var(--ink);font-size:15px;colo
     </div>
   </section>
 
-  <footer><span>ktr2spark · Pentaho para PySpark/Databricks</span><a href="https://ktr2spark.com">ktr2spark.com</a></footer>
+  <footer><span>ktr2spark · Pentaho é marca da Hitachi Vantara e Databricks é marca da Databricks, Inc. O ktr2spark não é afiliado a nenhuma delas.</span><a href="https://ktr2spark.com">ktr2spark.com</a></footer>
 </div>
 
 <script>
@@ -233,7 +234,12 @@ const contar=arr=>{const m=new Map();arr.forEach(t=>m.set(t,(m.get(t)||0)+1));re
 const faixa=p=>p<=10?'Simples':p<=25?'Média':'Complexa';
 
 function ler(nome,xml){
-  const doc=new DOMParser().parseFromString(xml,'application/xml');
+  let doc=new DOMParser().parseFromString(xml,'application/xml');
+  if(doc.getElementsByTagName('parsererror').length){
+    // O Pentaho aceita prefixos sem namespace declarado (ex.: xsi:type); o navegador não.
+    const limpo=xml.replace(/(<\/?)([A-Za-z_][\w.-]*):(?=[A-Za-z_])/g,'$1$2_').replace(/(\s)(?!xmlns)([A-Za-z_][\w.-]*):([A-Za-z_][\w.-]*)(\s*=)/g,'$1$2_$3$4');
+    doc=new DOMParser().parseFromString(limpo,'application/xml');
+  }
   const raiz=doc.documentElement;
   if(doc.getElementsByTagName('parsererror').length||!raiz){erros.push(`${nome}: XML inválido`);return}
   const ehKtr=/\.ktr$/i.test(nome);
