@@ -69,6 +69,24 @@ td code,.mono{font:13px var(--mono);overflow-wrap:anywhere}
 #msg{font-size:14px;color:var(--ink-soft)}
 .muted{color:var(--ink-soft)}
 footer{padding:30px 0 46px;border-top:1.5px solid var(--ink);font-size:14px;color:var(--ink-soft);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+#laudoPdf{display:none}
+@media print{
+  @page{size:A4;margin:14mm}
+  body{background:#fff}
+  body>.wrap{display:none!important}
+  #laudoPdf{display:block;font-family:var(--sans);color:#17293A;font-size:10.5pt;line-height:1.4}
+  #laudoPdf h1{font-size:20pt;margin:6px 0 2px}
+  #laudoPdf .cab{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #17293A;padding-bottom:6px}
+  #laudoPdf .sel{display:inline-block;font-weight:700;font-size:16pt;padding:4px 12px;border:2px solid;border-radius:6px;margin:10px 0 4px}
+  #laudoPdf .sel.ok{color:#13795B}#laudoPdf .sel.bad{color:#A33B3B}
+  #laudoPdf table{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:9pt;page-break-inside:auto}
+  #laudoPdf th,#laudoPdf td{border:1px solid #CBD5DE;padding:3px 5px;text-align:left}
+  #laudoPdf th{background:#E9EEF2}
+  #laudoPdf td.r{text-align:right}
+  #laudoPdf h2{font-size:12pt;margin:12px 0 4px}
+  #laudoPdf .rod{margin-top:14px;border-top:1px solid #CBD5DE;padding-top:6px;font-size:8.5pt;color:#4B5D6E}
+  #laudoPdf tr{page-break-inside:avoid}
+}
 @media(max-width:800px){.ins{grid-template-columns:minmax(0,1fr)}.in{border-right:0;border-bottom:1px solid var(--line)}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.fig:nth-child(2){border-right:0}.fig:nth-child(-n+2){border-bottom:1px solid var(--line)}}
 @media(max-width:600px){.lead{font-size:18px}table{font-size:13px}}
 </style>
@@ -105,18 +123,19 @@ footer{padding:30px 0 46px;border-top:1.5px solid var(--ink);font-size:14px;colo
       <button class="btn" id="ex" type="button">Ver exemplo</button>
     </div>
     <div id="out"></div>
-    <div class="tools"><button class="btn" id="copy" type="button">Copiar laudo</button><span id="msg" aria-live="polite"></span></div>
+    <div class="tools"><button class="btn primary" id="pdf" type="button">Gerar laudo em PDF</button><button class="btn" id="copy" type="button">Copiar laudo</button><span id="msg" aria-live="polite"></span></div>
   </section>
 
   <footer><span>ktr2spark · Pentaho é marca da Hitachi Vantara e Databricks é marca da Databricks, Inc. O ktr2spark não é afiliado a nenhuma delas.</span><a href="https://ktr2spark.com">ktr2spark.com</a></footer>
 </div>
 
+<div id="laudoPdf" aria-hidden="true"></div>
 <script>
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>typeof n==='number'?(Number.isInteger(n)?n.toLocaleString('pt-BR'):n.toLocaleString('pt-BR',{maximumFractionDigits:6})):n;
-const D={A:null,B:null};let laudoTxt='';
+const D={A:null,B:null};let laudoTxt='',ultimo=null;
 
 function detectSep(line){const c={';':0,',':0,'\t':0,'|':0};let q=false;for(const ch of line){if(ch==='"')q=!q;else if(!q&&ch in c)c[ch]++}return Object.entries(c).sort((a,b)=>b[1]-a[1])[0][0]}
 function parseCSV(txt){
@@ -206,6 +225,7 @@ function comparar(){
 }
 
 function render(r){
+  ultimo=r;
   const motivos=[];
   if(r.A.rows.length!==r.B.rows.length)motivos.push(`linhas diferentes (${fmt(r.A.rows.length)} × ${fmt(r.B.rows.length)})`);
   if(r.soA.length||r.soB.length)motivos.push('colunas diferentes');
@@ -237,6 +257,33 @@ function render(r){
     'Coluna;Nulos P;Nulos S;Distintos P;Distintos S;Soma P;Soma S;Situação',...r.cols.map(c=>[c.h,c.pa.nul,c.pb.nul,c.pa.dist,c.pb.dist,c.pa.soma??'',c.pb.soma??'',c.ok?'igual':'diferente'].join(';'))].join('\n');
   $('msg').textContent='';
 }
+function laudoPdf(){
+  const r=ultimo;if(!r){$('msg').textContent='Compare primeiro.';return}
+  const agora=new Date().toLocaleString('pt-BR');
+  const linhasDif=r.mudou.slice(0,200).flatMap(m=>m.dif.map(([c,a,b])=>`<tr><td>${esc(m.k)}</td><td>${esc(c)}</td><td>${esc(a)}</td><td>${esc(b)}</td></tr>`)).join('');
+  const amostra=(rows,head,n)=>rows.slice(0,n).map(x=>`<tr>${head.map((h,i)=>`<td>${esc(x[i]??'')}</td>`).join('')}</tr>`).join('');
+  $('laudoPdf').innerHTML=`<div class="cab"><b>ktr2spark · Laudo de validação de dados</b><span>${esc(agora)}</span></div>
+  <h1>${r.aprovado?'Os dados batem':'Foram encontradas diferenças'}</h1>
+  <span class="sel ${r.aprovado?'ok':'bad'}">${r.aprovado?'APROVADO':'DIFERENÇAS ENCONTRADAS'}</span>
+  <table><tr><th>Saída do Pentaho</th><td>${esc(r.A.nome)}</td><td class="r">${fmt(r.A.rows.length)} linhas</td></tr>
+  <tr><th>Saída do PySpark</th><td>${esc(r.B.nome)}</td><td class="r">${fmt(r.B.rows.length)} linhas</td></tr>
+  <tr><th>Comparação</th><td colspan="2">${r.modo==='chave'?'por chave ('+esc(r.keys.join(', '))+')':'linha a linha'} · tolerância numérica ${r.tol}</td></tr></table>
+  <h2>Resumo</h2>
+  <table><tr><th>Item</th><th class="r">Pentaho</th><th class="r">PySpark</th><th>Situação</th></tr>
+  <tr><td>Linhas</td><td class="r">${fmt(r.A.rows.length)}</td><td class="r">${fmt(r.B.rows.length)}</td><td>${r.A.rows.length===r.B.rows.length?'igual':'diferente'}</td></tr>
+  <tr><td>Colunas só de um lado</td><td class="r">${esc(r.soA.join(', ')||'—')}</td><td class="r">${esc(r.soB.join(', ')||'—')}</td><td>${r.soA.length||r.soB.length?'diferente':'igual'}</td></tr>
+  <tr><td>Registros só de um lado</td><td class="r">${fmt(r.soEmA.length)}</td><td class="r">${fmt(r.soEmB.length)}</td><td>${r.soEmA.length||r.soEmB.length?'diferente':'igual'}</td></tr>
+  <tr><td>Registros com valores diferentes</td><td class="r" colspan="2">${fmt(r.mudou.length)}</td><td>${r.mudou.length?'diferente':'igual'}</td></tr></table>
+  <h2>Totais por coluna</h2>
+  <table><tr><th>Coluna</th><th class="r">Nulos P / S</th><th class="r">Distintos P / S</th><th class="r">Soma P</th><th class="r">Soma S</th><th>Situação</th></tr>
+  ${r.cols.map(c=>`<tr><td>${esc(c.h)}</td><td class="r">${fmt(c.pa.nul)} / ${fmt(c.pb.nul)}</td><td class="r">${fmt(c.pa.dist)} / ${fmt(c.pb.dist)}</td><td class="r">${c.pa.isNum?fmt(c.pa.soma):'—'}</td><td class="r">${c.pb.isNum?fmt(c.pb.soma):'—'}</td><td>${c.ok?'igual':'diferente'}</td></tr>`).join('')}</table>
+  ${linhasDif?`<h2>Valores diferentes${r.mudou.length>200?' (primeiros 200 registros)':''}</h2><table><tr><th>Chave</th><th>Coluna</th><th>Pentaho</th><th>PySpark</th></tr>${linhasDif}</table>`:''}
+  ${r.soEmA.length?`<h2>Só no Pentaho (até 50)</h2><table><tr>${r.A.head.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${amostra(r.soEmA,r.A.head,50)}</table>`:''}
+  ${r.soEmB.length?`<h2>Só no PySpark (até 50)</h2><table><tr>${r.B.head.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${amostra(r.soEmB,r.B.head,50)}</table>`:''}
+  <div class="rod">Gerado pelo validador ktr2spark (diagnostico.ktr2spark.com/validador). Os arquivos foram comparados no navegador de quem emitiu o laudo e não foram enviados a nenhum servidor.</div>`;
+  try{window.print()}catch(e){$('msg').textContent='Seu navegador bloqueou a impressão. Use Ctrl+P.'}
+}
+$('pdf').addEventListener('click',laudoPdf);
 $('run').addEventListener('click',comparar);
 $('copy').addEventListener('click',async()=>{if(!laudoTxt){$('msg').textContent='Compare primeiro.';return}try{await navigator.clipboard.writeText(laudoTxt);$('msg').textContent='Laudo copiado.'}catch(e){$('msg').textContent='Não foi possível copiar neste navegador.'}});
 
