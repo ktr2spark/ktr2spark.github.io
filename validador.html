@@ -124,6 +124,11 @@ footer{padding:30px 0 46px;border-top:1.5px solid var(--ink);font-size:14px;colo
     </div>
     <div id="out"></div>
     <div class="tools"><button class="btn primary" id="pdf" type="button">Gerar laudo em PDF</button><button class="btn" id="copy" type="button">Copiar laudo</button><span id="msg" aria-live="polite"></span></div>
+    <div id="licBox" hidden style="padding:14px 20px;border-top:1.5px solid var(--line);background:var(--paper);font-size:14.5px">
+      <strong>O laudo em PDF é do plano Pro.</strong> Cole a sua chave de licença para ativar neste navegador. Não tem? <a href="mailto:contato@ktr2spark.com?subject=Piloto%20gr%C3%A1tis%20ktr2spark" style="color:var(--hop);font-weight:600">Peça um piloto grátis</a>. O "Copiar laudo" continua grátis.
+      <form id="licForm" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><input id="licChave" placeholder="Cole aqui a chave (começa com K2S1.)" autocomplete="off" spellcheck="false" aria-label="Chave de licença" style="flex:1 1 260px;font:13px ui-monospace,Menlo,Consolas,monospace;padding:10px;border:1.5px solid var(--line);border-radius:8px;min-height:44px"><button class="btn primary" type="submit">Ativar e gerar PDF</button></form>
+      <p id="licErr" style="color:var(--red);font-weight:600;margin:8px 0 0"></p>
+    </div>
   </section>
 
   <footer><span>ktr2spark · Pentaho é marca da Hitachi Vantara e Databricks é marca da Databricks, Inc. O ktr2spark não é afiliado a nenhuma delas.</span><a href="https://ktr2spark.com">ktr2spark.com</a></footer>
@@ -131,6 +136,26 @@ footer{padding:30px 0 46px;border-top:1.5px solid var(--ink);font-size:14px;colo
 
 <div id="laudoPdf" aria-hidden="true"></div>
 <script>
+/* ktr2spark - verificacao de licenca Pro (ECDSA P-256 / SHA-256). So a chave PUBLICA fica aqui. */
+const K2S_PUB = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcfmE0OVPet3eOykxdQwX3tTs2SE1aze-aFA1Q1I93xIH52F01kCTVm2F_Cax2-ETFpKAd_mMtcxtWyDpCoxVCA';
+const K2S_STORE = 'k2s_licenca';
+function k2sB64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
+async function k2sVerificar(chave){
+  try{
+    const m=/^K2S1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec((chave||'').trim());
+    if(!m) return {ok:false,motivo:'Chave em formato inválido.'};
+    const pub=await crypto.subtle.importKey('spki',k2sB64(K2S_PUB),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+    const ok=await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},pub,k2sB64(m[2]),new TextEncoder().encode(m[1]));
+    if(!ok) return {ok:false,motivo:'Chave inválida.'};
+    const d=JSON.parse(new TextDecoder().decode(k2sB64(m[1])));
+    if(new Date(d.e+'T23:59:59-03:00')<new Date()) return {ok:false,motivo:`Licença vencida em ${d.e.split('-').reverse().join('/')}.`,dados:d};
+    return {ok:true,dados:d};
+  }catch(e){return {ok:false,motivo:'Não foi possível verificar a chave neste navegador.'};}
+}
+function k2sGuardada(){try{return localStorage.getItem(K2S_STORE)||''}catch(e){return ''}}
+function k2sGuardar(c){try{c?localStorage.setItem(K2S_STORE,c):localStorage.removeItem(K2S_STORE)}catch(e){}}
+async function k2sAtual(){const c=k2sGuardada();if(!c)return null;const r=await k2sVerificar(c);return r;}
+
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -283,7 +308,8 @@ function laudoPdf(){
   <div class="rod">Gerado pelo validador ktr2spark (diagnostico.ktr2spark.com/validador). Os arquivos foram comparados no navegador de quem emitiu o laudo e não foram enviados a nenhum servidor.</div>`;
   try{window.print()}catch(e){$('msg').textContent='Seu navegador bloqueou a impressão. Use Ctrl+P.'}
 }
-$('pdf').addEventListener('click',laudoPdf);
+$('pdf').addEventListener('click',async()=>{const r=await k2sAtual();if(r&&r.ok){$('licBox').hidden=true;laudoPdf()}else{$('licBox').hidden=false;$('licErr').textContent=r&&!r.ok?r.motivo:'';$('licChave').focus()}});
+$('licForm').addEventListener('submit',async e=>{e.preventDefault();const c=$('licChave').value.trim();const r=await k2sVerificar(c);if(r.ok){k2sGuardar(c);$('licBox').hidden=true;laudoPdf()}else $('licErr').textContent=r.motivo});
 $('run').addEventListener('click',comparar);
 $('copy').addEventListener('click',async()=>{if(!laudoTxt){$('msg').textContent='Compare primeiro.';return}try{await navigator.clipboard.writeText(laudoTxt);$('msg').textContent='Laudo copiado.'}catch(e){$('msg').textContent='Não foi possível copiar neste navegador.'}});
 
